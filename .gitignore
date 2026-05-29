@@ -61,3 +61,7 @@ notebooks/.ipynb_checkpoints/
 # OS
 .DS_Store
 Thumbs.db
+
+# Agora-code & Claude Code local config
+.claude/
+.mcp.json
