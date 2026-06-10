@@ -36,7 +36,7 @@ class Predictor:
         Returns:
             1-D float array of failure probabilities, length == len(features).
         """
-        ...
+        raise NotImplementedError("Implement in Session 12 API")
 
     @property
     def model_version(self) -> str:
@@ -45,4 +45,4 @@ class Predictor:
         Returns:
             String in the form ``{model_type}__{timestamp}``.
         """
-        ...
+        raise NotImplementedError("Implement in Session 12 API")

@@ -24,7 +24,7 @@ def save_model(pipeline: Pipeline, model_type: str, output_dir: Path) -> Path:
     Returns:
         Path to the newly created .pkl file.
     """
-    ...
+    raise NotImplementedError("Implement in Session 8 training")
 
 
 def load_model(path: Path) -> Pipeline:

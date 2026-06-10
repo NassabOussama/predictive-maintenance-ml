@@ -28,16 +28,16 @@ app = FastAPI(
 @app.get("/health", response_model=HealthResponse, tags=["meta"])
 async def health() -> HealthResponse:
     """Return API liveness status and the currently loaded model version."""
-    ...
+    raise NotImplementedError("Implement in Session 12 API")
 
 
 @app.post("/predict", response_model=PredictResponse, tags=["inference"])
 async def predict(request: PredictRequest) -> PredictResponse:
     """Predict failure probability for a single sensor reading."""
-    ...
+    raise NotImplementedError("Implement in Session 12 API")
 
 
 @app.post("/predict/batch", response_model=BatchPredictResponse, tags=["inference"])
 async def predict_batch(request: BatchPredictRequest) -> BatchPredictResponse:
     """Predict failure probabilities for a batch of sensor readings."""
-    ...
+    raise NotImplementedError("Implement in Session 12 API")

@@ -56,4 +56,4 @@ def tune_hyperparams(
     Returns:
         Dict of best hyperparameter values (ready to pass to :func:`train_model`).
     """
-    ...
+    raise NotImplementedError("Implement in Session 8 training")
