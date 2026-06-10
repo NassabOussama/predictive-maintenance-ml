@@ -25,7 +25,7 @@ def build_features(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series]:
     Raises:
         ValueError: If a required source column is absent from *df*.
     """
-    ...
+    raise NotImplementedError("Implement in Session 7 feature engineering")
 
 
 def make_preprocessing_pipeline() -> Pipeline:

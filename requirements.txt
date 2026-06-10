@@ -10,3 +10,4 @@ pydantic-settings>=2.3
 pandas>=2.2
 numpy>=1.26
 joblib>=1.4
+requests>=2.32

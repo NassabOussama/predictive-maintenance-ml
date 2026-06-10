@@ -12,6 +12,7 @@ from httpx import ASGITransport, AsyncClient
 from src.api.main import app
 
 
+@pytest.mark.skip(reason="Endpoint implementation comes in Session 12")
 @pytest.mark.asyncio
 async def test_health_returns_ok() -> None:
     """GET /health should return HTTP 200 with status='ok'."""

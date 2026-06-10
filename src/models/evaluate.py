@@ -32,7 +32,7 @@ def evaluate_model(
     Returns:
         Dict mapping metric name -> float value.
     """
-    ...
+    raise NotImplementedError("Implement in Session 8 training")
 
 
 def plot_metrics(
@@ -52,4 +52,4 @@ def plot_metrics(
     Returns:
         Dict mapping plot name -> saved file path.
     """
-    ...
+    raise NotImplementedError("Implement in Session 8 training")
