@@ -15,8 +15,75 @@ from src.api.main import app
 
 @pytest.fixture()
 def sample_raw_df() -> pd.DataFrame:
-    """Minimal raw DataFrame matching the AI4I 2020 column schema."""
-    ...
+    """Minimal raw DataFrame matching the AI4I 2020 column schema.
+
+    Ten rows spanning all 14 raw columns, with a mix of L/M/H quality tiers
+    and two failure rows (indices 6 and 8). Process temperature exceeds air
+    temperature on every row and every numeric column has non-zero variance,
+    so the StandardScaler in the preprocessing pipeline is well defined.
+    """
+    return pd.DataFrame(
+        {
+            "UDI": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+            "Product ID": [
+                "L47181",
+                "L47182",
+                "M14860",
+                "M14861",
+                "H29424",
+                "L47183",
+                "M14862",
+                "H29425",
+                "L47184",
+                "M14863",
+            ],
+            "Type": ["L", "L", "M", "M", "H", "L", "M", "H", "L", "M"],
+            "Air temperature [K]": [
+                298.1,
+                298.2,
+                298.1,
+                298.3,
+                298.5,
+                298.4,
+                298.6,
+                298.8,
+                299.0,
+                299.1,
+            ],
+            "Process temperature [K]": [
+                308.6,
+                308.5,
+                308.8,
+                308.7,
+                309.2,
+                308.9,
+                309.5,
+                309.1,
+                310.0,
+                309.6,
+            ],
+            "Rotational speed [rpm]": [
+                1551,
+                1408,
+                1498,
+                1433,
+                1620,
+                1509,
+                1380,
+                1701,
+                1550,
+                1490,
+            ],
+            "Torque [Nm]": [42.8, 46.3, 49.4, 39.5, 30.1, 40.2, 55.1, 28.6, 43.4, 50.0],
+            "Tool wear [min]": [0, 3, 5, 7, 9, 108, 200, 14, 220, 42],
+            "Machine failure": [0, 0, 0, 0, 0, 0, 1, 0, 1, 0],
+            "TWF": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            "HDF": [0, 0, 0, 0, 0, 0, 1, 0, 0, 0],
+            "PWF": [0, 0, 0, 0, 0, 0, 0, 0, 1, 0],
+            "OSF": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            "RNF": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        }
+    )
 
 
 @pytest.fixture()
