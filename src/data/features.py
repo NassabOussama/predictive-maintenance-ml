@@ -11,6 +11,8 @@ then apply to validation/test, so the scaler never sees held-out data.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 import numpy as np
 import pandas as pd
 from sklearn.compose import ColumnTransformer
@@ -190,6 +192,31 @@ def split_features_target(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series]:
     return x, y
 
 
+def _engineered_feature_names(
+    _transformer: FunctionTransformer, input_features: Sequence[str]
+) -> list[str]:
+    """Return the column names emitted by :func:`build_engineered_features`.
+
+    ``FunctionTransformer`` calls this to advertise its output schema. The
+    engineering step keeps every input column and appends the three
+    engineered ones, so the output names are the inputs followed by
+    ``ENGINEERED_COLS``.
+
+    Parameters
+    ----------
+    _transformer:
+        The calling ``FunctionTransformer`` (unused; required by the API).
+    input_features:
+        Names of the columns entering the transformer.
+
+    Returns
+    -------
+    list[str]
+        Input feature names followed by the engineered column names.
+    """
+    return list(input_features) + ENGINEERED_COLS
+
+
 def build_preprocessing_pipeline() -> Pipeline:
     """Return an unfitted sklearn Pipeline: engineering -> encode + scale.
 
@@ -209,14 +236,14 @@ def build_preprocessing_pipeline() -> Pipeline:
         Unfitted pipeline. Fit on the training split only so the scaler
         never sees held-out data.
     """
-    # NOTE: feature_names_out="one-to-one" is technically inaccurate
-    # (we add 3 columns). It works downstream because ColumnTransformer
-    # selects by column name, not position. Fix to a callable returning
-    # full column names if pipeline.get_feature_names_out() is needed for
-    # SHAP, MLflow logging, or feature-importance reporting.
+    # feature_names_out advertises the true output schema (inputs + 3
+    # engineered columns). Required since sklearn >=1.5, which errors when a
+    # FunctionTransformer's DataFrame output disagrees with the names it
+    # declares. Keeps pipeline.get_feature_names_out() accurate for SHAP,
+    # MLflow logging, and feature-importance reporting.
     engineer = FunctionTransformer(
         func=build_engineered_features,
-        feature_names_out="one-to-one",
+        feature_names_out=_engineered_feature_names,
         validate=False,
     )
     # TODO Session 12: revisit handle_unknown for production-time tolerance (use_encoded_value=-1)
