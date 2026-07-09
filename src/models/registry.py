@@ -97,8 +97,19 @@ def _unique_path(base: Path) -> Path:
 
 
 def _validate_model_type(model_type: str) -> None:
-    """Reject *model_type* values that would escape or corrupt the filename."""
-    if not model_type or model_type != Path(model_type).name or "." in model_type:
+    """Reject *model_type* values that would escape or corrupt the filename.
+
+    Backslash is rejected explicitly rather than left to ``Path.name``, which is
+    platform-dependent: on Windows it is a separator, but on POSIX it is an
+    ordinary filename character and ``Path("a\\\\b").name`` returns it unchanged.
+    The explicit check makes an artifact written on one platform valid on both.
+    """
+    if (
+        not model_type
+        or model_type != Path(model_type).name
+        or "." in model_type
+        or "\\" in model_type
+    ):
         raise ValueError(
             f"model_type must be a bare filename component, got {model_type!r}"
         )
