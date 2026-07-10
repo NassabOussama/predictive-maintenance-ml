@@ -1,0 +1,19 @@
+{
+  "model_version": "xgboost__20260710T153032",
+  "model_type": "xgboost",
+  "saved_at_utc": "2026-07-10T15:30:32.092238+00:00",
+  "git_sha": "ca649838369c151a8237e0a4b470635fde8fb111",
+  "metrics": {
+    "roc_auc": 0.9859411155766655,
+    "accuracy": 0.99,
+    "precision": 0.875,
+    "recall": 0.8235294117647058,
+    "f1": 0.8484848484848485,
+    "f1_macro": 0.9216571088339445,
+    "best_threshold": 0.974609911441803,
+    "accuracy_best": 0.992,
+    "precision_best": 0.9814814814814815,
+    "recall_best": 0.7794117647058824,
+    "f1_best": 0.8688524590163934
+  }
+}
