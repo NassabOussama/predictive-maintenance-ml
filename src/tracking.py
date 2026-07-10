@@ -208,9 +208,7 @@ def log_training_run(
         mlflow.set_tags(tags)
         mlflow.log_params(params)
         mlflow.log_metrics(resolved_metrics)
-        # `artifact_path=` is deprecated in MLflow 3 in favour of `name=`, but it
-        # is the only spelling that also works on the >=2.14 floor we declare.
-        mlflow.sklearn.log_model(pipeline, artifact_path=PIPELINE_ARTIFACT_PATH)
+        mlflow.sklearn.log_model(pipeline, name=PIPELINE_ARTIFACT_PATH)
 
         for plot_path in (plot_paths or {}).values():
             mlflow.log_artifact(str(plot_path), artifact_path=PLOT_ARTIFACT_PATH)

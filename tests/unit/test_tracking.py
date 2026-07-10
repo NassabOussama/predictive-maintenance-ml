@@ -67,14 +67,23 @@ def fitted_pipeline() -> Pipeline:
     )
 
 
+def _sqlite_uri(directory: Path) -> str:
+    """Build a SQLite backend-store URI rooted at *directory*.
+
+    SQLite, not ``file://``: MLflow 3.14 raises on the filesystem backend rather
+    than merely warning, and production already defaults to ``sqlite:///``. Tests
+    therefore exercise the same backend the pipeline actually runs against.
+
+    ``as_posix()`` keeps the Windows drive letter usable — a raw ``str(path)``
+    would embed backslashes that SQLAlchemy cannot parse.
+    """
+    return f"sqlite:///{(directory / 'mlflow.db').as_posix()}"
+
+
 @pytest.fixture(scope="module")
 def mlflow_store(tmp_path_factory: pytest.TempPathFactory) -> str:
-    """Shared file:// backend store for the whole module.
-
-    ``Path.as_uri()`` rather than ``f"file://{path}"``: on Windows the latter
-    yields ``file://C:\\...``, whose two slashes make ``C:`` the URI netloc.
-    """
-    return tmp_path_factory.mktemp("mlruns").as_uri()
+    """Shared SQLite backend store for the whole module."""
+    return _sqlite_uri(tmp_path_factory.mktemp("mlruns"))
 
 
 @pytest.fixture(scope="module")
@@ -188,7 +197,7 @@ def test_ensure_sqlite_parent_ignores_non_sqlite_uris(
 
 def test_configure_tracking_creates_named_experiment(tmp_path: Path) -> None:
     """A brand-new experiment is created on demand and its ID returned."""
-    uri = tmp_path.as_uri()
+    uri = _sqlite_uri(tmp_path)
 
     experiment_id = configure_tracking(uri, "brand-new-experiment")
 
@@ -201,7 +210,7 @@ def test_configure_tracking_defaults_come_from_settings(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Omitted arguments fall back to Settings, the single source of truth."""
-    uri = tmp_path.as_uri()
+    uri = _sqlite_uri(tmp_path)
     monkeypatch.setattr(settings, "mlflow_tracking_uri", uri)
     monkeypatch.setattr(settings, "mlflow_experiment_name", "from-settings")
 
@@ -223,7 +232,7 @@ def test_configure_tracking_creates_sqlite_parent_directory(tmp_path: Path) -> N
 
 def test_configure_tracking_is_idempotent(tmp_path: Path) -> None:
     """Calling twice re-uses the experiment rather than creating a second one."""
-    uri = tmp_path.as_uri()
+    uri = _sqlite_uri(tmp_path)
 
     first = configure_tracking(uri, "repeated-experiment")
     second = configure_tracking(uri, "repeated-experiment")
@@ -419,7 +428,7 @@ def test_log_training_run_pipeline_resolves_via_runs_uri(logged_run: str) -> Non
 
     On MLflow >= 3 the model is a separate LoggedModel entity rather than a run
     artifact, so it does *not* appear in ``list_artifacts``. Asserting through
-    the URI holds on both the >=2.14 floor and the installed 3.x.
+    the URI is what survives that relocation.
     """
     loaded = mlflow.sklearn.load_model(f"runs:/{logged_run}/{PIPELINE_ARTIFACT_PATH}")
 
