@@ -65,3 +65,7 @@ Thumbs.db
 # Agora-code & Claude Code local config
 .claude/
 .mcp.json
+
+# Champion artifacts: tracked as portfolio evidence anchors + baked into the Docker image
+!models/registry/best_model.pkl
+!models/registry/best_model.json
