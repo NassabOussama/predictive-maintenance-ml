@@ -4,10 +4,17 @@
 [![Docker](https://github.com/nassaboussama/predictive-maintenance-ml/actions/workflows/docker.yml/badge.svg)](https://github.com/nassaboussama/predictive-maintenance-ml/actions/workflows/docker.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
+[![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)]()
+[![scikit-learn](https://img.shields.io/badge/scikit--learn-1.5+-F7931E?logo=scikit-learn&logoColor=white)]()
+[![XGBoost](https://img.shields.io/badge/XGBoost-2.0+-0088CC?logo=xgboost&logoColor=white)]()
+[![MLflow](https://img.shields.io/badge/MLflow-Tracking-0194E2?logo=mlflow&logoColor=white)]()
+[![FastAPI](https://img.shields.io/badge/FastAPI-API-009688?logo=fastapi&logoColor=white)]()
+[![Pydantic](https://img.shields.io/badge/Pydantic-v2-E92063?logo=pydantic&logoColor=white)]()
+[![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)]()
+[![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-CI-2088FF?logo=github-actions&logoColor=white)]()
+
 MLOps portfolio project: binary machine-failure prediction on the
 [AI4I 2020 Predictive Maintenance Dataset](https://archive.ics.uci.edu/dataset/601/ai4i+2020+predictive+maintenance+dataset) (UCI).
-
-**Stack:** scikit-learn · XGBoost · MLflow · FastAPI · Pydantic v2 · Docker · GitHub Actions
 
 ---
 
