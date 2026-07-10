@@ -1,0 +1,34 @@
+# VCS / CI / IDE
+.git/
+.github/
+.vscode/
+.idea/
+
+# Python caches / build
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# Data / experiment stores — never in the image
+data/
+mlruns/
+notebooks/
+
+# Secrets
+.env
+
+# Tests
+tests/
+
+# Models — exclude everything EXCEPT the baked champion + its sidecar.
+# Note the glob (models/registry/*), not the directory (models/registry/).
+# Docker walks INTO globbed directories to apply negations, but skips
+# excluded directories entirely — so an excluded directory would silently
+# fail the ! re-includes below.
+models/registry/*
+!models/registry/best_model.pkl
+!models/registry/best_model.json

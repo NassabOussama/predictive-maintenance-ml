@@ -3,15 +3,17 @@ services:
     build: .
     ports:
       - "8000:8000"
+    environment:
+      API_HOST: "0.0.0.0"
+      API_PORT: "8000"
+      MODEL_PATH: "models/registry/best_model.pkl"
+      MLFLOW_TRACKING_URI: "http://mlflow:5000"
+      MLFLOW_EXPERIMENT_NAME: "predictive-maintenance"
     volumes:
       - ./models/registry:/app/models/registry:ro
-    env_file:
-      - .env
-    depends_on:
-      - mlflow
 
   mlflow:
-    image: ghcr.io/mlflow/mlflow:v2.14.1
+    image: ghcr.io/mlflow/mlflow:v3.14.0
     ports:
       - "5000:5000"
     volumes:
