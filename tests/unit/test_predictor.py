@@ -88,3 +88,86 @@ def test_predictor_model_version_falls_back_to_stem_without_sidecar(
     predictor = Predictor(model_path)
 
     assert predictor.model_version == "random_forest__20260101T000000"
+
+
+def _dump_with_sidecar(
+    tmp_path: Path, pipeline: Pipeline, sidecar: dict | None
+) -> Path:
+    """Serialise *pipeline* to *tmp_path*, optionally writing a JSON sidecar."""
+    model_path = tmp_path / "best_model.pkl"
+    joblib.dump(pipeline, model_path)
+    if sidecar is not None:
+        model_path.with_suffix(".json").write_text(
+            json.dumps(sidecar), encoding="utf-8"
+        )
+    return model_path
+
+
+def test_predictor_best_threshold_reads_sidecar_metric(
+    tmp_path: Path,
+    trained_pipeline: Pipeline,
+) -> None:
+    """best_threshold should come from the sidecar's metrics.best_threshold."""
+    model_path = _dump_with_sidecar(
+        tmp_path,
+        trained_pipeline,
+        {"model_version": "xgboost__x", "metrics": {"best_threshold": 0.9746}},
+    )
+
+    predictor = Predictor(model_path)
+
+    assert predictor.best_threshold == pytest.approx(0.9746)
+
+
+def test_predictor_best_threshold_falls_back_without_sidecar(
+    tmp_path: Path,
+    trained_pipeline: Pipeline,
+) -> None:
+    """best_threshold should fall back to 0.5 when no sidecar exists (mode 1)."""
+    model_path = _dump_with_sidecar(tmp_path, trained_pipeline, None)
+
+    predictor = Predictor(model_path)
+
+    assert predictor.best_threshold == pytest.approx(0.5)
+
+
+def test_predictor_best_threshold_falls_back_without_metrics_block(
+    tmp_path: Path,
+    trained_pipeline: Pipeline,
+) -> None:
+    """best_threshold should fall back to 0.5 when the sidecar has no metrics (mode 2)."""
+    model_path = _dump_with_sidecar(
+        tmp_path, trained_pipeline, {"model_version": "xgboost__x"}
+    )
+
+    predictor = Predictor(model_path)
+
+    assert predictor.best_threshold == pytest.approx(0.5)
+
+
+def test_predictor_best_threshold_falls_back_without_best_threshold_key(
+    tmp_path: Path,
+    trained_pipeline: Pipeline,
+) -> None:
+    """best_threshold should fall back to 0.5 when the key is absent (mode 3)."""
+    model_path = _dump_with_sidecar(
+        tmp_path, trained_pipeline, {"metrics": {"roc_auc": 0.98}}
+    )
+
+    predictor = Predictor(model_path)
+
+    assert predictor.best_threshold == pytest.approx(0.5)
+
+
+def test_predictor_best_threshold_falls_back_when_non_numeric(
+    tmp_path: Path,
+    trained_pipeline: Pipeline,
+) -> None:
+    """best_threshold should fall back to 0.5 when the value is non-numeric (mode 4)."""
+    model_path = _dump_with_sidecar(
+        tmp_path, trained_pipeline, {"metrics": {"best_threshold": "not-a-number"}}
+    )
+
+    predictor = Predictor(model_path)
+
+    assert predictor.best_threshold == pytest.approx(0.5)

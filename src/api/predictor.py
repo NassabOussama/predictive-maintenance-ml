@@ -31,6 +31,11 @@ FIELD_TO_COLUMN: dict[str, str] = {
     "tool_wear_min": "Tool wear [min]",
 }
 
+#: Operating threshold used when the sidecar carries no F1-optimal
+#: ``best_threshold``. Matches :data:`src.models.evaluate.DEFAULT_THRESHOLD` and
+#: the API contract's documented default.
+FALLBACK_THRESHOLD: float = 0.5
+
 
 class Predictor:
     """Wraps a serialised sklearn Pipeline and exposes a predict interface."""
@@ -38,11 +43,13 @@ class Predictor:
     def __init__(self, model_path: Path) -> None:
         """Load the serialised Pipeline artifact from *model_path*.
 
-        The ``model_version`` is resolved once here: from the ``.json`` sidecar
-        that :mod:`src.models.registry` writes beside every artifact, falling
-        back to the filename stem when no sidecar exists. The sidecar matters
+        The sidecar that :mod:`src.models.registry` writes beside every artifact
+        is read exactly once here, and both the ``model_version`` and the
+        F1-optimal ``best_threshold`` are resolved from that single snapshot (a
+        dual read could race against a concurrent promotion). The sidecar matters
         for the champion slot — ``best_model.pkl`` has a version-free stem, but
-        its sidecar preserves the original run name (e.g. ``xgboost__...``).
+        its sidecar preserves the original run name (e.g. ``xgboost__...``) and
+        the tuned operating threshold.
 
         Args:
             model_path: Path to the .pkl / .joblib model file.
@@ -51,15 +58,39 @@ class Predictor:
             FileNotFoundError: If *model_path* does not exist.
         """
         self._pipeline = load_model(model_path)
-        self._model_version = self._resolve_version(model_path)
+        metadata = self._read_metadata(model_path)
+        self._model_version = self._resolve_version(metadata, model_path)
+        self._best_threshold = self._resolve_threshold(metadata)
 
     @staticmethod
-    def _resolve_version(model_path: Path) -> str:
-        """Return the sidecar ``model_version``, or the filename stem if absent."""
+    def _read_metadata(model_path: Path) -> dict[str, object]:
+        """Return the sidecar contents, or an empty dict when no sidecar exists."""
         try:
-            return str(load_metadata(model_path)["model_version"])
-        except (FileNotFoundError, KeyError):
-            return model_path.stem
+            return load_metadata(model_path)
+        except FileNotFoundError:
+            return {}
+
+    @staticmethod
+    def _resolve_version(metadata: dict[str, object], model_path: Path) -> str:
+        """Return the sidecar ``model_version``, or the filename stem if absent."""
+        version = metadata.get("model_version")
+        return str(version) if version is not None else model_path.stem
+
+    @staticmethod
+    def _resolve_threshold(metadata: dict[str, object]) -> float:
+        """Return the sidecar's F1-optimal ``best_threshold``.
+
+        Falls back to :data:`FALLBACK_THRESHOLD` whenever the value is
+        unavailable or unusable — no sidecar, no ``metrics`` block, no
+        ``best_threshold`` key, or a non-numeric value.
+        """
+        metrics = metadata.get("metrics")
+        if not isinstance(metrics, dict):
+            return FALLBACK_THRESHOLD
+        try:
+            return float(metrics["best_threshold"])
+        except (KeyError, TypeError, ValueError):
+            return FALLBACK_THRESHOLD
 
     def predict_proba(self, features: pd.DataFrame) -> np.ndarray:
         """Return per-row failure probabilities.
@@ -85,3 +116,17 @@ class Predictor:
             sidecar is present, otherwise the artifact's filename stem.
         """
         return self._model_version
+
+    @property
+    def best_threshold(self) -> float:
+        """Default operating threshold for the failure class.
+
+        This is the F1-optimal threshold recorded in the sidecar at training
+        time (Session 10's tuning), so the API serves at the tuned operating
+        point rather than a naive 0.5. Callers may still override it per request.
+
+        Returns:
+            The sidecar ``metrics.best_threshold`` when present and numeric,
+            otherwise :data:`FALLBACK_THRESHOLD`.
+        """
+        return self._best_threshold
