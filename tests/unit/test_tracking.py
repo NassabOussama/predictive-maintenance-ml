@@ -11,6 +11,7 @@ from pathlib import Path
 import mlflow
 import mlflow.sklearn
 import numpy as np
+import pandas as pd
 import pytest
 from mlflow.tracking import MlflowClient
 from sklearn.linear_model import LogisticRegression
@@ -19,7 +20,9 @@ from sklearn.preprocessing import StandardScaler
 
 from src import tracking
 from src.config import settings
+from src.data.features import split_features_target
 from src.models.registry import load_metadata, save_model
+from src.models.train import train_model
 from src.tracking import (
     HASH_PREFIX_LENGTH,
     PIPELINE_ARTIFACT_PATH,
@@ -568,3 +571,29 @@ def test_register_champion_defaults_to_registered_model_name(
     assert client.get_registered_model(REGISTERED_MODEL_NAME).name == (
         REGISTERED_MODEL_NAME
     )
+
+
+def test_log_training_run_real_pipeline_round_trips(
+    tmp_path: Path, sample_raw_df: pd.DataFrame
+) -> None:
+    """The production Pipeline — FunctionTransformer and all — logs and reloads.
+
+    The other tests here log a bare ``StandardScaler`` + ``LogisticRegression``,
+    which every serialisation format handles. Only the real preprocessing
+    Pipeline carries first-party functions, and mlflow>=3's default ``skops``
+    format refuses those. Regression test for that default.
+    """
+    features, target = split_features_target(sample_raw_df)
+    pipeline = train_model(features, target, "logreg")
+
+    configure_tracking(_sqlite_uri(tmp_path), "round-trip")
+    artifact_path = save_model(
+        pipeline, "logreg", tmp_path / "registry", metrics={"roc_auc": 0.9}
+    )
+
+    run_id = log_training_run(
+        pipeline, artifact_path, {"C": 1.0}, dataset_version_tag="ds-v1"
+    )
+
+    reloaded = mlflow.sklearn.load_model(f"runs:/{run_id}/{PIPELINE_ARTIFACT_PATH}")
+    assert reloaded.predict(features).shape == (len(features),)

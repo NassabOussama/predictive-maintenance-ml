@@ -37,6 +37,13 @@ REGISTERED_MODEL_NAME = "predictive-maintenance"
 PIPELINE_ARTIFACT_PATH = "pipeline"
 PLOT_ARTIFACT_PATH = "plots"
 
+#: mlflow >=3 defaults sklearn logging to skops, which refuses to serialise the
+#: first-party functions our preprocessing FunctionTransformer wraps unless each
+#: is named in ``skops_trusted_types``. cloudpickle captures them by value, and
+#: matches the joblib pickle ``registry.save_model`` already writes for the same
+#: Pipeline — so this adds no trust assumption the champion artifact lacks.
+SERIALIZATION_FORMAT = "cloudpickle"
+
 #: Characters of the sha256 hex digest kept for the ``dataset_version`` tag.
 HASH_PREFIX_LENGTH = 12
 
@@ -208,7 +215,11 @@ def log_training_run(
         mlflow.set_tags(tags)
         mlflow.log_params(params)
         mlflow.log_metrics(resolved_metrics)
-        mlflow.sklearn.log_model(pipeline, name=PIPELINE_ARTIFACT_PATH)
+        mlflow.sklearn.log_model(
+            pipeline,
+            name=PIPELINE_ARTIFACT_PATH,
+            serialization_format=SERIALIZATION_FORMAT,
+        )
 
         for plot_path in (plot_paths or {}).values():
             mlflow.log_artifact(str(plot_path), artifact_path=PLOT_ARTIFACT_PATH)
