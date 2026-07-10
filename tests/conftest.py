@@ -5,8 +5,11 @@ from __future__ import annotations
 import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
+from sklearn.linear_model import LogisticRegression
+from sklearn.pipeline import Pipeline
 
 from src.api.main import app
+from src.data.features import build_preprocessing_pipeline, split_features_target
 
 # ---------------------------------------------------------------------------
 # Raw / feature DataFrames
@@ -98,13 +101,22 @@ def sample_features_df() -> pd.DataFrame:
 
 
 @pytest.fixture()
-def trained_pipeline():
-    """Fitted sklearn Pipeline loaded from a small fixture artifact.
+def trained_pipeline(sample_raw_df: pd.DataFrame) -> Pipeline:
+    """A tiny, fully-fitted end-to-end Pipeline (engineer -> preprocess -> model).
 
-    The fixture artifact lives in tests/fixtures/ and is intentionally tiny
-    (trained on synthetic data) so the test suite stays fast.
+    Built in-process from ``sample_raw_df`` rather than a committed binary, so
+    there is no artifact blob in version control and the fit is deterministic
+    (seed 42). Mirrors the champion's step layout — ``build_preprocessing_pipeline``
+    with a ``"model"`` estimator appended — so it exercises the same raw-column
+    contract the real artifact does, using a cheap LogisticRegression.
     """
-    ...
+    x, y = split_features_target(sample_raw_df)
+    pipeline = build_preprocessing_pipeline()
+    pipeline.steps.append(
+        ("model", LogisticRegression(max_iter=1000, random_state=42)),
+    )
+    pipeline.fit(x, y)
+    return pipeline
 
 
 # ---------------------------------------------------------------------------
