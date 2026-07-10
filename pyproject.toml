@@ -37,6 +37,11 @@ select = ["E", "F", "I", "N", "W", "UP", "B"]
 # E501: line length is black's job. N803/N806: allow uppercase X for ML feature matrices.
 ignore = ["E501", "N803", "N806"]
 
+# FastAPI's dependency-injection idiom puts Depends()/Query() in argument
+# defaults on purpose; they are not the mutable-default trap B008 guards against.
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]
+
 # ---------------------------------------------------------------------------
 # Mypy
 # ---------------------------------------------------------------------------
