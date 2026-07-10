@@ -34,12 +34,20 @@ def load_raw(path: Path | str) -> pd.DataFrame:
 
     Returns:
         DataFrame with all original columns, dtypes as inferred by pandas.
+
+    Raises:
+        FileNotFoundError: If *path* does not exist.
     """
-    ...
+    csv_path = Path(path)
+    if not csv_path.exists():
+        raise FileNotFoundError(f"No raw dataset at {csv_path}")
+    return pd.read_csv(csv_path)
 
 
 def validate_schema(df: pd.DataFrame) -> pd.DataFrame:
     """Assert that *df* contains all expected AI4I 2020 columns.
+
+    Extra columns are permitted; only absences are an error.
 
     Args:
         df: Raw DataFrame to validate.
@@ -50,4 +58,7 @@ def validate_schema(df: pd.DataFrame) -> pd.DataFrame:
     Raises:
         ValueError: If one or more required columns are missing.
     """
-    ...
+    missing = REQUIRED_COLUMNS - set(df.columns)
+    if missing:
+        raise ValueError(f"Missing required columns: {sorted(missing)}")
+    return df
