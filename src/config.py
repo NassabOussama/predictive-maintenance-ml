@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     processed_data_path: Path = Field(
         default=PROJECT_ROOT / "data/processed/features.parquet"
     )
+    # Overrides the content hash used for the MLflow dataset_version tag. Leave
+    # unset to have src.tracking hash the raw CSV instead.
+    dataset_version: str | None = Field(default=None)
 
     # Training
     random_seed: int = Field(default=42)

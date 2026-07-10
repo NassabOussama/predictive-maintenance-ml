@@ -45,6 +45,7 @@ predictive-maintenance-ml/
 ├── src/
 │   ├── __init__.py
 │   ├── config.py           # Pydantic BaseSettings — single source of truth
+│   ├── tracking.py         # MLflow: configure_tracking(), log_training_run()
 │   ├── data/
 │   │   ├── __init__.py
 │   │   ├── loader.py       # load_raw(), validate_schema()
