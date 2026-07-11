@@ -18,6 +18,42 @@ MLOps portfolio project: binary machine-failure prediction on the
 
 ---
 
+## Live demo
+
+The champion model runs live on Railway:
+
+- **API:** https://predictive-maintenance-ml-production.up.railway.app
+- **Interactive docs (Swagger UI):** https://predictive-maintenance-ml-production.up.railway.app/docs
+- **Health:** https://predictive-maintenance-ml-production.up.railway.app/health
+
+Example prediction:
+
+```bash
+curl -X POST https://predictive-maintenance-ml-production.up.railway.app/predict \
+  -H "Content-Type: application/json" \
+  -d '{
+    "type": "M",
+    "air_temperature_k": 298.1,
+    "process_temperature_k": 308.6,
+    "rotational_speed_rpm": 1551,
+    "torque_nm": 42.8,
+    "tool_wear_min": 0
+  }'
+```
+
+Response:
+
+```json
+{
+  "failure_probability": 0.0000383,
+  "predicted_failure": false,
+  "threshold_used": 0.9746,
+  "model_version": "xgboost__20260710T153032"
+}
+```
+
+> Deployed on Railway's trial tier. If the demo is offline, the full stack runs locally with `docker compose up`.
+
 ## What this demonstrates
 
 - **Reproducible pipeline** — one command from raw CSV to a registered champion model.
@@ -90,7 +126,7 @@ curl -X POST http://localhost:8000/predict \
 
 ```json
 {
-  "failure_probability": 0.034,
+  "failure_probability": 0.0000383,
   "predicted_failure": false,
   "threshold_used": 0.9746,
   "model_version": "xgboost__20260710T153032"
