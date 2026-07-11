@@ -286,7 +286,97 @@ Image target size: < 500 MB. No GPU dependencies.
 
 ## Session log (append as project progresses)
 
-| Session | Date | What was done |
-|---------|------|---------------|
-| 01 | 2026-05-28 | Architecture decision, project structure design, CLAUDE.md created |
-| 02 | 2026-05-28 | Full project scaffold: config files, CI/CD, Dockerfile, src stubs, test stubs, README, LICENSE |
+**Session log conventions:** each session below corresponds to a merged PR (evidence-based numbering). Some real-time sessions were design- or walkthrough-only and didn't produce a merge; those are collapsed into the following session where the work landed. Linear numbering optimizes for git-history navigability.
+
+### Session 01 — Architecture & project design
+
+- **Scope:** Architecture decision, project structure design, CLAUDE.md created.
+- **Key decisions:** Classical-ML / MLOps-showcase framing (Project 2, complementing the CV-focused surface-roughness-ml); AI4I 2020 chosen for binary machine-failure classification.
+
+### Session 02 — Project scaffold
+
+- **Scope:** Full project scaffold — config files, CI/CD, Dockerfile, src stubs, test stubs, README, LICENSE.
+- **Key decisions:** Pydantic `BaseSettings` (`src/config.py` + `.env`) as the single source of truth for all paths and secrets — no hardcoded paths anywhere downstream.
+
+### Session 03 — Data download script *(no PR — infra scaffolding)*
+
+- **Scope:** `scripts/download_data.py` — fetch the AI4I 2020 CSV from the UCI ML repository.
+- **Key decisions:** SHA256 integrity check against a pinned `EXPECTED_SHA256` (mismatch → `ValueError`; empty constant prints the digest to bootstrap it); idempotent — skips if the CSV already exists; extracts the single CSV member from the downloaded zip; output path flows from `src/config.settings`, never hardcoded.
+
+### Session 04 — EDA notebook + CI/CD scaffold ([PR #1](https://github.com/NassabOussama/predictive-maintenance-ml/pull/1))
+
+- **Scope:** `notebooks/01_EDA.ipynb` across four sections — data load, class balance & missing values, feature distributions by class, correlations + engineered-feature preview.
+- **Key decisions:** Class-balance analysis confirmed the ~3.4% failure rate (severe imbalance) that drives the later class-weight strategy; failure-mode sub-labels (TWF/HDF/PWF/OSF/RNF) flagged as target leakage to drop.
+- **Bug caught / lesson:** Not-yet-implemented module stubs forced two CI concessions in this PR — placeholder bodies raised `NotImplementedError` so mypy would pass, and the coverage gate was temporarily lowered to 30% until real features land.
+
+### Session 05 — Feature engineering pipeline ([PR #2](https://github.com/NassabOussama/predictive-maintenance-ml/pull/2))
+
+- **Scope:** `src/data/features.py` — three engineered features (`temp_delta`, `power`, `tool_wear_torque`), ordinal `Type` encode (L<M<H), StandardScaler, all inside one sklearn Pipeline; leakage/ID columns dropped in `split_features_target`.
+- **Key decisions:** Feature engineering lives *inside* the sklearn Pipeline (fit on the train split only, so the scaler never sees held-out data) rather than as a precomputed parquet — the Pipeline is the single source of truth, so `processed_data_path` is deliberately never written.
+- **Bug caught / lesson:** First real unit-test bug catch — the `FunctionTransformer` needed a `feature_names_out` callable (`_engineered_feature_names`) to advertise its output schema, or the pipeline fails to fit under sklearn ≥1.5; tests exercised the fit path and caught the latent break before merge (fix `388c083`).
+
+### Session 06 — Model training ([PR #3](https://github.com/NassabOussama/predictive-maintenance-ml/pull/3))
+
+- **Scope:** `src/models/train.py` — `train_model` + `tune_hyperparams` for LogReg, RandomForest, and XGBoost via `GridSearchCV`.
+- **Key decisions:** Class imbalance handled per-estimator — `class_weight='balanced'` for LogReg/RF, `scale_pos_weight = negatives/positives` for XGBoost; hyperparameter search uses stratified 5-fold CV scoring ROC-AUC (`StratifiedKFold(n_splits=5, shuffle=True, random_state=seed)`).
+
+### Session 07 — Model evaluation ([PR #4](https://github.com/NassabOussama/predictive-maintenance-ml/pull/4))
+
+- **Scope:** `src/models/evaluate.py` — `evaluate_model` (metrics at a threshold) + `plot_metrics` (confusion-matrix & feature-importance PNGs), with threshold analysis.
+- **Key decisions:** Metrics reported at multiple thresholds; `_best_f1_threshold` sweeps the precision-recall curve for the F1-optimal operating point (truncating the trailing PR-curve point that has no matching threshold).
+- **Bug caught / lesson:** Second "verify against reality" catch — the F1 sweep needed a degenerate-case guard: on single-class input every F1 is zero and `argmax` would pick an arbitrary point, so it falls back to `DEFAULT_THRESHOLD`; a unit test for that edge case validated the guard before commit.
+
+### Session 08 — Model registry ([PR #5](https://github.com/NassabOussama/predictive-maintenance-ml/pull/5))
+
+- **Scope:** `src/models/registry.py` — `save_model`/`load_model`/`load_metadata`/`promote_model`; timestamped joblib artifacts, each paired with a JSON sidecar.
+- **Key decisions:** JSON sidecar pattern — every `.pkl` gets a `.json` carrying `model_type`/timestamp/`git_sha`/metrics, so metadata survives champion promotion (`promote_model` copies artifact + sidecar together into the champion slot).
+- **Bug caught / lesson:** First cross-platform CI catch — `_validate_model_type` rejects backslash explicitly because `Path.name` treats `\` as a separator on Windows but an ordinary character on POSIX; the explicit check keeps an artifact written on one platform valid on both (fix `6baf5da`).
+
+### Session 09 — MLflow tracking ([PR #6](https://github.com/NassabOussama/predictive-maintenance-ml/pull/6))
+
+- **Scope:** `src/tracking.py` — `configure_tracking`, `log_training_run`, `register_champion` with sidecar-driven provenance.
+- **Key decisions:** One experiment per project; `log_training_run` reads `model_version`/`git_sha`/`metrics` straight off the registry JSON sidecar rather than recomputing; sqlite backend store (`sqlite:///mlruns/mlflow.db`) with an auto-created parent dir so a fresh clone doesn't fail.
+- **Bug caught / lesson:** Dependency-version drift — MLflow 3.14 (resolved in CI) promoted the `file://` backend from a `FutureWarning` to a hard `MlflowException`, while the local venv still had 3.12; fixed by pinning `mlflow>=3.12,<4` and using a sqlite test store for local/CI parity (fix `919b736`).
+
+### Session 10 — Data loader + run_pipeline orchestration ([PR #7](https://github.com/NassabOussama/predictive-maintenance-ml/pull/7))
+
+- **Scope:** `src/data/loader.py` (`load_raw`, `validate_schema`) + `scripts/run_pipeline.py` end-to-end (load → engineer → train → evaluate → register) with incumbent-gated champion promotion.
+- **Key decisions:** `run_pipeline` owns champion-selection policy — promote on ROC-AUC only when a run beats the incumbent; verified against the real CSV (logreg 0.9393 / RF 0.9752 / XGBoost 0.9859).
+- **Bug caught / lesson:** Two catches — (1) `loader.py` was still a bare-`...` stub, undiscovered because `features.py` tests build DataFrames inline via the `sample_raw_df` fixture and never call `load_raw`; surfaced during survey. (2) skops serialization — MLflow 3.x switched default sklearn logging from cloudpickle to skops, which refuses first-party functions; fixed with explicit `cloudpickle` serialization + a round-trip regression test (fixes `0961c4d`, `6723986`).
+
+### Session 11 — API predictor + schemas ([PR #8](https://github.com/NassabOussama/predictive-maintenance-ml/pull/8))
+
+- **Scope:** `src/api/predictor.py` inference wrapper + tests for `src/api/schemas.py`; `trained_pipeline` conftest fixture (seeded LogisticRegression, no committed binary).
+- **Key decisions:** `Predictor` owns the snake_case→raw-column map (`FIELD_TO_COLUMN`), not the API routes; `model_version` resolved sidecar-first — `best_model.pkl` has a version-free stem, so its `.json` sidecar preserves the real run name (e.g. `xgboost__…`), with a filename-stem fallback; the sidecar is read exactly once at init so a dual read can't race a concurrent promotion.
+
+### Session 12 — FastAPI main + integration + coverage gate 80% ([PR #9](https://github.com/NassabOussama/predictive-maintenance-ml/pull/9))
+
+- **Scope:** `src/api/main.py` — `/health`, `/predict`, `/predict/batch` with integration tests; coverage gate restored to 80%.
+- **Key decisions:** Predictor is a lazy `@lru_cache(maxsize=1)` singleton behind `Depends(get_predictor)` — not loaded at import (conftest imports `app` before `best_model.pkl` exists; tests swap it via `dependency_overrides`); `/predict` defaults to the sidecar's F1-optimal `best_threshold` (~0.9746), **not** 0.5, with an optional `?threshold=` override (`Query`, 422 out-of-band); coverage gate 30%→80% now that `src/` is complete (fulfills the Session 04 TODO).
+- **Bug caught / lesson:** First green-on-first-try PR since Session 05 — root cause was verifying design assumptions during the *design* phase (reading the sidecar's nested `metrics.best_threshold` structure before designing the `Predictor` property) rather than discovering them at test/CI time. *"Verify assumptions where they live, not where they crash."*
+
+### Session 13 — Docker + CI hygiene ([PR #10](https://github.com/NassabOussama/predictive-maintenance-ml/pull/10))
+
+- **Scope:** Multi-stage Dockerfile (builder → runtime) baking the champion `best_model.pkl`+`.json` for zero-config `docker run`, `HEALTHCHECK` via stdlib `urllib`; `.dockerignore`; CI hygiene across `ci.yml`/`docker.yml`.
+- **Key decisions:** `.dockerignore` uses the glob `models/registry/*` (not the directory) so last-match negations can re-include the champion files — Docker skips excluded *directories* entirely, so a dir-exclude would make the negations unreachable; CI `push` scoped to `branches:[main]` (kills the duplicate push+PR run), workflow-level `permissions: contents: read`, `concurrency` cancel-in-progress, `timeout-minutes` (15 ci / 20 docker).
+
+### Session 14 — Docker champion fix, CI-caught follow-up ([PR #11](https://github.com/NassabOussama/predictive-maintenance-ml/pull/11))
+
+- **Scope:** One-commit fix (`5b10f05`) to the `docker.yml` build failure that surfaced when PR #10 merged.
+- **Key decisions:** Crossed the versioning line from sidecar-only to **sidecar + git** for the champion artifacts, so the demo image is reproducible from a clean checkout.
+- **Bug caught / lesson:** Third CI-caught bug story — the `.dockerignore` negations were correct but *moot*: they re-include a file from the build **context**, but the champion `.pkl`/`.json` were never tracked (gitignored via `models/registry/*` + `*.pkl`), so a fresh CI checkout had nothing to `COPY` (context was 61.62 kB, under the 68 kB pkl). Fixed with last-match-wins `.gitignore` negations at end of file (`!models/registry/best_model.pkl` + `.json`). Lesson: `.dockerignore` governs the build context, not what git tracks — a file must be in the repo before a negation can re-include it.
+
+### Session 15 — README portfolio polish ([PR #12](https://github.com/NassabOussama/predictive-maintenance-ml/pull/12))
+
+- **Scope:** README 68→218 lines — portfolio-facing doc: what-it-demonstrates hook, dataset/leakage reasoning, modeling approach, architecture separation-of-concerns table, engineering + verification methodology sections, "How this was built" paragraph, accurate project tree.
+- **Key decisions:** Architecture table names three boundary pairs (storage vs policy: registry vs run_pipeline; tracking vs metrics: tracking vs evaluate; contract vs routing: predictor vs main); every technical claim re-verified against code before writing; no fabricated metrics — XGBoost ROC-AUC 0.9859 cited with `best_model.json` as the source; three CI-caught bug narratives linked to PRs #5/#6/#11.
+
+### Session 16 — README stack badges ([PR #13](https://github.com/NassabOussama/predictive-maintenance-ml/pull/13))
+
+- **Scope:** Eight shields.io stack badges (Python 3.12, scikit-learn 1.5+, XGBoost 2.0+, MLflow, FastAPI, Pydantic v2, Docker, GitHub Actions) as a contiguous cluster below the status badges; plain-text `**Stack:**` line removed.
+- **Key decisions:** Versions verified, not fabricated — Python 3.12 from `ci.yml`, scikit-learn 1.5+ / XGBoost 2.0+ from `requirements.txt` (`>=` pins shown as `+` suffix); matches the surface-roughness-ml portfolio convention while keeping the two READMEs honestly different (MLOps engineering vs CV benchmarking).
+
+### Session 17 — Railway deploy + live demo section ([PR #14](https://github.com/NassabOussama/predictive-maintenance-ml/pull/14))
+
+- **Scope:** Live deploy on Railway (`predictive-maintenance-ml-production.up.railway.app`) + a README "Live demo" section; both `/health` and `/predict` verified live via `curl.exe` from PowerShell.
+- **Key decisions:** Zero Dockerfile/`railway.toml` changes needed — the unmodified image's hardcoded port 8000 + `EXPOSE 8000` already aligned with Railway's default routing (a proposed `$PORT`/`railway.toml` refactor was rejected as manufactured no-op scope); the baked XGBoost champion serves at `default_threshold` ~0.9746. Live validation caught an unverified illustrative number from Session 15's README — `failure_probability: 0.034` was corrected to the real model output `0.0000383` (~1000× smaller) in the same PR — "verify against reality" methodology applied to its own docs.
